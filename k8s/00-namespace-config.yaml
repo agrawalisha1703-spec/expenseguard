@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: expenseguard
+---
+# Non-secret settings (12-factor config)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: expenseguard-config
+  namespace: expenseguard
+data:
+  RABBITMQ_HOST: rabbitmq
+  POLICY_AUDIT_URL: http://policy-audit-service:8082   # Kubernetes DNS = service registry
+  MONGO_URI: mongodb://audit-db:27017/auditdb
+  REDIS_HOST: redis
+  AUTO_APPROVE_LIMIT: "2000"
+  BANK_PAYOUT_LIMIT: "100000"
+  CHAOS_DELAY_MS: "0"
+---
+# Credentials (demo values; in production use Sealed Secrets / External Secrets)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: expenseguard-secrets
+  namespace: expenseguard
+type: Opaque
+stringData:
+  RABBITMQ_USER: expenseguard
+  RABBITMQ_PASSWORD: rabbit_pw
+  EXPENSE_DB_PASSWORD: expense_pw
+  APPROVAL_DB_PASSWORD: approval_pw
+  REIMBURSEMENT_DB_PASSWORD: reimbursement_pw

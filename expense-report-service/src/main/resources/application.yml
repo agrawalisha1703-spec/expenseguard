@@ -1,0 +1,62 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: expense-report-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/expensedb}
+    username: ${DB_USER:expense}
+    password: ${DB_PASSWORD:expense}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+
+policy-audit:
+  url: ${POLICY_AUDIT_URL:http://localhost:8082}
+  connect-timeout-ms: 1000
+  read-timeout-ms: ${POLICY_AUDIT_TIMEOUT_MS:2000}
+
+outbox:
+  poll-interval-ms: 2000
+audit-retry:
+  interval-ms: 15000
+
+# Circuit breaker: Expense Report -> Policy Audit (synchronous REST)
+resilience4j:
+  circuitbreaker:
+    instances:
+      policyAudit:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5               # evaluate last 5 calls
+        minimum-number-of-calls: 3           # need >= 3 calls before evaluating
+        failure-rate-threshold: 50           # open when >= 50% fail
+        slow-call-duration-threshold: 2s     # a call slower than 2s counts as slow
+        slow-call-rate-threshold: 50
+        wait-duration-in-open-state: 30s     # reset time: OPEN -> HALF_OPEN after 30s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,circuitbreakerevents
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always

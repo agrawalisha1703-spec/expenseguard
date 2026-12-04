@@ -1,0 +1,50 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: reimbursement-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/reimbursementdb}
+    username: ${DB_USER:reimbursement}
+    password: ${DB_PASSWORD:reimbursement}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 1s
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+
+payout:
+  # Simulated bank gateway: payouts above this amount are rejected (drives the saga compensation demo)
+  bank-limit: ${BANK_PAYOUT_LIMIT:100000}
+  idempotency-ttl-hours: 24
+
+outbox:
+  poll-interval-ms: 2000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always

@@ -1,0 +1,194 @@
+# Each service's private data store: StatefulSet + PVC (persistent) + ClusterIP Service.
+# ---------- expense-db (PostgreSQL) ----------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: expense-db, namespace: expenseguard }
+spec:
+  serviceName: expense-db
+  replicas: 1
+  selector: { matchLabels: { app: expense-db } }
+  template:
+    metadata: { labels: { app: expense-db } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_DB, value: expensedb }
+            - { name: POSTGRES_USER, value: expense }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: EXPENSE_DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe: { exec: { command: ["pg_isready", "-U", "expense"] }, periodSeconds: 5 }
+          livenessProbe: { exec: { command: ["pg_isready", "-U", "expense"] }, initialDelaySeconds: 20, periodSeconds: 10 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: 500m, memory: 256Mi } }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: expense-db, namespace: expenseguard }
+spec: { selector: { app: expense-db }, ports: [{ port: 5432 }] }
+---
+# ---------- approval-db (PostgreSQL) ----------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: approval-db, namespace: expenseguard }
+spec:
+  serviceName: approval-db
+  replicas: 1
+  selector: { matchLabels: { app: approval-db } }
+  template:
+    metadata: { labels: { app: approval-db } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_DB, value: approvaldb }
+            - { name: POSTGRES_USER, value: approval }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: APPROVAL_DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe: { exec: { command: ["pg_isready", "-U", "approval"] }, periodSeconds: 5 }
+          livenessProbe: { exec: { command: ["pg_isready", "-U", "approval"] }, initialDelaySeconds: 20, periodSeconds: 10 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: 500m, memory: 256Mi } }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: approval-db, namespace: expenseguard }
+spec: { selector: { app: approval-db }, ports: [{ port: 5432 }] }
+---
+# ---------- reimbursement-db (PostgreSQL) ----------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: reimbursement-db, namespace: expenseguard }
+spec:
+  serviceName: reimbursement-db
+  replicas: 1
+  selector: { matchLabels: { app: reimbursement-db } }
+  template:
+    metadata: { labels: { app: reimbursement-db } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - { name: POSTGRES_DB, value: reimbursementdb }
+            - { name: POSTGRES_USER, value: reimbursement }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: REIMBURSEMENT_DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe: { exec: { command: ["pg_isready", "-U", "reimbursement"] }, periodSeconds: 5 }
+          livenessProbe: { exec: { command: ["pg_isready", "-U", "reimbursement"] }, initialDelaySeconds: 20, periodSeconds: 10 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: 500m, memory: 256Mi } }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: reimbursement-db, namespace: expenseguard }
+spec: { selector: { app: reimbursement-db }, ports: [{ port: 5432 }] }
+---
+# ---------- audit-db (MongoDB) ----------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: audit-db, namespace: expenseguard }
+spec:
+  serviceName: audit-db
+  replicas: 1
+  selector: { matchLabels: { app: audit-db } }
+  template:
+    metadata: { labels: { app: audit-db } }
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7
+          ports: [{ containerPort: 27017 }]
+          readinessProbe: { exec: { command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"] }, periodSeconds: 10, timeoutSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 27017 }, initialDelaySeconds: 20, periodSeconds: 10 }
+          resources: { requests: { cpu: 50m, memory: 192Mi }, limits: { cpu: 500m, memory: 512Mi } }
+          volumeMounts: [{ name: data, mountPath: /data/db }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 1Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: audit-db, namespace: expenseguard }
+spec: { selector: { app: audit-db }, ports: [{ port: 27017 }] }
+---
+# ---------- redis (idempotency keys) ----------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: redis, namespace: expenseguard }
+spec:
+  serviceName: redis
+  replicas: 1
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata: { labels: { app: redis } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--appendonly", "yes"]
+          ports: [{ containerPort: 6379 }]
+          readinessProbe: { exec: { command: ["redis-cli", "ping"] }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 6379 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          resources: { requests: { cpu: 25m, memory: 32Mi }, limits: { cpu: 250m, memory: 128Mi } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 256Mi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: redis, namespace: expenseguard }
+spec: { selector: { app: redis }, ports: [{ port: 6379 }] }
+---
+# ---------- rabbitmq (message broker) ----------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: rabbitmq, namespace: expenseguard }
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  selector: { matchLabels: { app: rabbitmq } }
+  template:
+    metadata: { labels: { app: rabbitmq } }
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-management-alpine
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_PASSWORD } }
+          ports: [{ containerPort: 5672 }, { containerPort: 15672 }]
+          readinessProbe: { exec: { command: ["rabbitmq-diagnostics", "-q", "ping"] }, initialDelaySeconds: 15, periodSeconds: 10, timeoutSeconds: 8 }
+          livenessProbe: { tcpSocket: { port: 5672 }, initialDelaySeconds: 40, periodSeconds: 15 }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { cpu: 500m, memory: 512Mi } }
+          volumeMounts: [{ name: data, mountPath: /var/lib/rabbitmq }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 512Mi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: rabbitmq, namespace: expenseguard }
+spec:
+  selector: { app: rabbitmq }
+  ports: [{ name: amqp, port: 5672 }, { name: management, port: 15672 }]

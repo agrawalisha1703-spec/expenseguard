@@ -1,0 +1,128 @@
+# Application services. Image refs use explicit version tags (never :latest).
+# Replace DOCKERHUB_USER before applying (see README: sed command).
+# ---------- expense-report-service (2 replicas: self-healing demo target) ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: expense-report-service, namespace: expenseguard, labels: { app: expense-report-service } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: expense-report-service } }
+  template:
+    metadata: { labels: { app: expense-report-service } }
+    spec:
+      containers:
+        - name: app
+          image: DOCKERHUB_USER/expenseguard-expense-report-service:1.0.0
+          ports: [{ containerPort: 8080 }]
+          envFrom: [{ configMapRef: { name: expenseguard-config } }]
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://expense-db:5432/expensedb" }
+            - { name: DB_USER, value: expense }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: EXPENSE_DB_PASSWORD } }
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_PASSWORD } }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 5, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8080 }, periodSeconds: 5, failureThreshold: 3 }
+          resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { cpu: "1", memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: expense-report-service, namespace: expenseguard }
+spec: { selector: { app: expense-report-service }, ports: [{ port: 8080, targetPort: 8080 }] }
+---
+# ---------- policy-audit-service ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: policy-audit-service, namespace: expenseguard, labels: { app: policy-audit-service } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: policy-audit-service } }
+  template:
+    metadata: { labels: { app: policy-audit-service } }
+    spec:
+      containers:
+        - name: app
+          image: DOCKERHUB_USER/expenseguard-policy-audit-service:1.0.0
+          ports: [{ containerPort: 8082 }]
+          envFrom: [{ configMapRef: { name: expenseguard-config } }]
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8082 }, periodSeconds: 5, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8082 }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8082 }, periodSeconds: 5, failureThreshold: 3 }
+          resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { cpu: "1", memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: policy-audit-service, namespace: expenseguard }
+spec: { selector: { app: policy-audit-service }, ports: [{ port: 8082, targetPort: 8082 }] }
+---
+# ---------- approval-service ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: approval-service, namespace: expenseguard, labels: { app: approval-service } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: approval-service } }
+  template:
+    metadata: { labels: { app: approval-service } }
+    spec:
+      containers:
+        - name: app
+          image: DOCKERHUB_USER/expenseguard-approval-service:1.0.0
+          ports: [{ containerPort: 8083 }]
+          envFrom: [{ configMapRef: { name: expenseguard-config } }]
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://approval-db:5432/approvaldb" }
+            - { name: DB_USER, value: approval }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: APPROVAL_DB_PASSWORD } }
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_PASSWORD } }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8083 }, periodSeconds: 5, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8083 }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8083 }, periodSeconds: 5, failureThreshold: 3 }
+          resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { cpu: "1", memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: approval-service, namespace: expenseguard }
+spec: { selector: { app: approval-service }, ports: [{ port: 8083, targetPort: 8083 }] }
+---
+# ---------- reimbursement-service ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: reimbursement-service, namespace: expenseguard, labels: { app: reimbursement-service } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: reimbursement-service } }
+  template:
+    metadata: { labels: { app: reimbursement-service } }
+    spec:
+      containers:
+        - name: app
+          image: DOCKERHUB_USER/expenseguard-reimbursement-service:1.0.0
+          ports: [{ containerPort: 8084 }]
+          envFrom: [{ configMapRef: { name: expenseguard-config } }]
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://reimbursement-db:5432/reimbursementdb" }
+            - { name: DB_USER, value: reimbursement }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: REIMBURSEMENT_DB_PASSWORD } }
+            - name: RABBITMQ_USER
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_USER } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_PASSWORD } }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8084 }, periodSeconds: 5, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8084 }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8084 }, periodSeconds: 5, failureThreshold: 3 }
+          resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { cpu: "1", memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: reimbursement-service, namespace: expenseguard }
+spec: { selector: { app: reimbursement-service }, ports: [{ port: 8084, targetPort: 8084 }] }

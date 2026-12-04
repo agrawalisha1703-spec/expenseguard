@@ -1,0 +1,44 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: approval-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/approvaldb}
+    username: ${DB_USER:approval}
+    password: ${DB_PASSWORD:approval}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+
+approval:
+  # Clean expenses at or below this amount are auto-approved (straight-through processing)
+  auto-approve-limit: ${AUTO_APPROVE_LIMIT:2000}
+
+outbox:
+  poll-interval-ms: 2000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always

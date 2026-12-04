@@ -1,0 +1,38 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: policy-audit-service
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/auditdb}
+      auto-index-creation: true
+
+# Corporate travel & expense policy (per-transaction limits, in INR). Overridable via ConfigMap.
+policy:
+  currency: INR
+  receipt-required-above: 500
+  max-age-days: 90
+  limits:
+    MEALS: 3000
+    TRAVEL: 50000
+    LODGING: 12000
+    TRANSPORT: 5000
+    OFFICE: 10000
+    OTHER: 2000
+
+# Chaos knob for the timeout demo: artificial latency added to every audit (0 = off)
+chaos:
+  delay-ms: ${CHAOS_DELAY_MS:0}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
