@@ -1,5 +1,5 @@
 # Application services. Image refs use explicit version tags (never :latest).
-# Replace DOCKERHUB_USER before applying (see README: sed command).
+# Replace isha1724 before applying (see README: sed command).
 # ---------- expense-report-service (2 replicas: self-healing demo target) ----------
 apiVersion: apps/v1
 kind: Deployment
@@ -12,7 +12,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: DOCKERHUB_USER/expenseguard-expense-report-service:1.0.0
+          image: isha1724/expenseguard-expense-report-service:1.0.0
           ports: [{ containerPort: 8080 }]
           envFrom: [{ configMapRef: { name: expenseguard-config } }]
           env:
@@ -24,6 +24,7 @@ spec:
               valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASSWORD
               valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: SPRING_RABBITMQ_PORT, value: "5672" }
           startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 5, failureThreshold: 30 }
           livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 10, failureThreshold: 3 }
           readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8080 }, periodSeconds: 5, failureThreshold: 3 }
@@ -46,7 +47,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: DOCKERHUB_USER/expenseguard-policy-audit-service:1.0.0
+          image: isha1724/expenseguard-policy-audit-service:1.0.0
           ports: [{ containerPort: 8082 }]
           envFrom: [{ configMapRef: { name: expenseguard-config } }]
           startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8082 }, periodSeconds: 5, failureThreshold: 30 }
@@ -71,7 +72,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: DOCKERHUB_USER/expenseguard-approval-service:1.0.0
+          image: isha1724/expenseguard-approval-service:1.0.0
           ports: [{ containerPort: 8083 }]
           envFrom: [{ configMapRef: { name: expenseguard-config } }]
           env:
@@ -83,6 +84,7 @@ spec:
               valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASSWORD
               valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: SPRING_RABBITMQ_PORT, value: "5672" }
           startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8083 }, periodSeconds: 5, failureThreshold: 30 }
           livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8083 }, periodSeconds: 10, failureThreshold: 3 }
           readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8083 }, periodSeconds: 5, failureThreshold: 3 }
@@ -105,7 +107,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: DOCKERHUB_USER/expenseguard-reimbursement-service:1.0.0
+          image: isha1724/expenseguard-reimbursement-service:1.0.0
           ports: [{ containerPort: 8084 }]
           envFrom: [{ configMapRef: { name: expenseguard-config } }]
           env:
@@ -117,6 +119,8 @@ spec:
               valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_USER } }
             - name: RABBITMQ_PASSWORD
               valueFrom: { secretKeyRef: { name: expenseguard-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: SPRING_RABBITMQ_PORT, value: "5672" }
+            - { name: SPRING_DATA_REDIS_PORT, value: "6379" }
           startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8084 }, periodSeconds: 5, failureThreshold: 30 }
           livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8084 }, periodSeconds: 10, failureThreshold: 3 }
           readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8084 }, periodSeconds: 5, failureThreshold: 3 }
